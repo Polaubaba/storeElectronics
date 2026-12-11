@@ -1,0 +1,63 @@
+# Polau Store — Portainer stack
+# Set the variables marked REQUIRED in Portainer → Stacks → (your stack) → Environment variables.
+
+name: polau
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: polau
+      POSTGRES_DB: polau
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U polau -d polau"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build: .
+    image: polau-store:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    volumes:
+      - uploads:/app/uploads
+    environment:
+      DATABASE_URL: postgres://polau:${POSTGRES_PASSWORD}@db:5432/polau
+
+      # ── Auth (REQUIRED) ──
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required}
+      AUTH_URL: ${AUTH_URL:?AUTH_URL is required, e.g. https://shop.example.com}
+      AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:?AUTH_GOOGLE_ID is required}
+      AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:?AUTH_GOOGLE_SECRET is required}
+      AUTH_TRUST_HOST: "true"
+      ADMIN_EMAILS: ${ADMIN_EMAILS:?ADMIN_EMAILS is required}
+
+      # ── Store ──
+      STORE_NAME: ${STORE_NAME:-Polau}
+      STORE_TAGLINE: ${STORE_TAGLINE:-Electronics, one pixel at a time.}
+      STORE_CURRENCY_SYMBOL: ${STORE_CURRENCY_SYMBOL:-৳}
+      SHIPPING_FEE: ${SHIPPING_FEE:-6000}
+      FREE_SHIPPING_MIN: ${FREE_SHIPPING_MIN:-100000}
+
+      # ── Email (optional — order emails + newsletter) ──
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      ORDER_NOTIFY_EMAIL: ${ORDER_NOTIFY_EMAIL:-}
+      NEWSLETTER_AUTO_SUBSCRIBE: ${NEWSLETTER_AUTO_SUBSCRIBE:-false}
+
+volumes:
+  db-data:
+  uploads:
